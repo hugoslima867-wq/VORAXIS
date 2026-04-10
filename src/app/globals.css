@@ -1,0 +1,190 @@
+@import "tailwindcss";
+
+/* ── VORAXIS Design Tokens ───────────────────────────────── */
+@theme {
+  --color-voraxis-bg: #0a0a0f;
+  --color-voraxis-surface: #111118;
+  --color-voraxis-surface2: #1a1a24;
+  --color-voraxis-border: #2a2a3a;
+  --color-voraxis-accent: #7c3aed;
+  --color-voraxis-accent-light: #a855f7;
+  --color-voraxis-gold: #c8960c;
+  --color-voraxis-red: #dc2626;
+  --color-voraxis-green: #16a34a;
+  --color-voraxis-text: #e2e2f0;
+  --color-voraxis-muted: #888898;
+
+  --font-family-sans: 'Inter', system-ui, sans-serif;
+}
+
+/* ── Reset & Base ────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--color-voraxis-bg);
+  color: var(--color-voraxis-text);
+  font-family: var(--font-family-sans);
+  min-height: 100dvh;
+}
+
+/* ── Scrollbar ───────────────────────────────────────────── */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: var(--color-voraxis-surface); }
+::-webkit-scrollbar-thumb { background: var(--color-voraxis-accent); border-radius: 2px; }
+::selection { background: #7c3aed44; color: #fff; }
+
+/* ── Animations ──────────────────────────────────────────── */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes spinSlow {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+.animate-fade-in  { animation: fadeIn 0.3s ease forwards; }
+.animate-spin-slow { animation: spinSlow 2s linear infinite; }
+
+/* ── Component Classes ───────────────────────────────────── */
+.voraxis-input {
+  display: block;
+  width: 100%;
+  background: var(--color-voraxis-surface2);
+  border: 1px solid var(--color-voraxis-border);
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  color: var(--color-voraxis-text);
+  font-size: 0.875rem;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.voraxis-input::placeholder { color: var(--color-voraxis-muted); }
+.voraxis-input:focus {
+  border-color: var(--color-voraxis-accent);
+  box-shadow: 0 0 0 3px rgba(124,58,237,0.15);
+}
+
+.voraxis-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: all 0.2s;
+  cursor: pointer;
+  border: none;
+}
+.voraxis-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.voraxis-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  border: none;
+  background: var(--color-voraxis-accent);
+  color: #fff;
+  transition: background 0.2s;
+}
+.voraxis-btn-primary:hover:not(:disabled) { background: var(--color-voraxis-accent-light); }
+.voraxis-btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.voraxis-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid var(--color-voraxis-border);
+  color: var(--color-voraxis-muted);
+  transition: all 0.2s;
+}
+.voraxis-btn-ghost:hover:not(:disabled) {
+  background: var(--color-voraxis-surface2);
+  color: var(--color-voraxis-text);
+}
+.voraxis-btn-ghost:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.voraxis-btn-danger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  background: rgba(220,38,38,0.1);
+  border: 1px solid rgba(220,38,38,0.3);
+  color: var(--color-voraxis-red);
+  transition: all 0.2s;
+}
+.voraxis-btn-danger:hover:not(:disabled) { background: rgba(220,38,38,0.2); }
+.voraxis-btn-danger:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.voraxis-card {
+  background: var(--color-voraxis-surface);
+  border: 1px solid var(--color-voraxis-border);
+  border-radius: 0.75rem;
+  padding: 1rem;
+}
+
+.voraxis-section {
+  background: var(--color-voraxis-surface);
+  border: 1px solid var(--color-voraxis-border);
+  border-radius: 0.75rem;
+  overflow: hidden;
+}
+
+.voraxis-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+  transition: background 0.2s;
+  user-select: none;
+  border: none;
+  background: transparent;
+  width: 100%;
+  text-align: left;
+}
+.voraxis-section-header:hover { background: var(--color-voraxis-surface2); }
+
+.voraxis-label {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--color-voraxis-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 0.25rem;
+}
+
+/* Badges por tipo de poder */
+.badge-negator {
+  background: rgba(127,29,29,0.4);
+  color: #fca5a5;
+  border: 1px solid rgba(185,28,28,0.3);
+}
+.badge-creator {
+  background: rgba(88,28,135,0.4);
+  color: #d8b4fe;
+  border: 1px solid rgba(126,34,206,0.3);
+}
+.badge-tributo {
+  background: rgba(120,53,15,0.4);
+  color: #fcd34d;
+  border: 1px solid rgba(180,83,9,0.3);
+}
