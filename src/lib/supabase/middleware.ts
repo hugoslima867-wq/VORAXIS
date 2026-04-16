@@ -32,6 +32,11 @@ export async function updateSession(request: NextRequest) {
 
   const pathname = request.nextUrl.pathname;
 
+  // NÃO redirecionar /auth/callback — precisa processar o code PKCE
+  if (pathname.startsWith('/auth/')) {
+    return supabaseResponse;
+  }
+
   // Rotas que requerem autenticação
   const protectedPaths = ['/dashboard', '/ficha', '/backup'];
   const isProtected = protectedPaths.some((p) => pathname.startsWith(p));

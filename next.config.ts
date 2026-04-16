@@ -1,7 +1,9 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
-  // Headers de segurança e PWA
+  // Desabilita overlay do DevTools que bloqueia cliques em dev
+  devIndicators: false,
+
   async headers() {
     return [
       {
@@ -19,7 +21,6 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-  // Permite imagens de avatares do Google
   images: {
     remotePatterns: [
       { protocol: 'https', hostname: 'lh3.googleusercontent.com' },
