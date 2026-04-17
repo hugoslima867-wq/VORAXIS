@@ -1,9 +1,7 @@
-import LoginClient from './LoginClient';
+import { redirect } from 'next/navigation';
 
-// Página de login — renderiza o componente client-side
-// O LoginClient usa 'use client' e importação dinâmica do Supabase
-// para garantir que o PKCE code_verifier seja salvo no mesmo localStorage
-// que o callback vai ler.
+// Redireciona /login para /api/login (Route Handler que serve HTML puro)
+// Isso contorna o problema de hidratação do Next.js 16 + React 19
 export default function LoginPage() {
-  return <LoginClient />;
+  redirect('/api/login');
 }
