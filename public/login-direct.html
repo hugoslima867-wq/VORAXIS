@@ -55,6 +55,14 @@
     }
     #btn-login:hover { background: #a855f7; }
     #btn-login:disabled { opacity: 0.6; cursor: not-allowed; }
+    .error-box {
+      background: rgba(220,38,38,0.1);
+      border: 1px solid rgba(220,38,38,0.3);
+      border-radius: 8px; padding: 12px 16px;
+      color: #fca5a5; font-size: 13px;
+      text-align: center; margin-top: 16px;
+      display: none;
+    }
     .footer { color: #888898; font-size: 12px; text-align: center; margin-top: 20px; }
   </style>
 </head>
@@ -83,23 +91,75 @@
         </svg>
         Entrar com Google
       </button>
+      <div class="error-box" id="error-box"></div>
     </div>
     <p class="footer">Qualquer conta Google pode acessar o VORAXIS</p>
   </div>
 
+  <!--
+    Usamos o SDK do Supabase diretamente para garantir PKCE flow.
+    PKCE requer code_verifier gerado e armazenado no browser pelo SDK —
+    não podemos construir a URL manualmente.
+  -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
   <script>
-    function handleLogin() {
+    var SUPABASE_URL = 'https://bsuqboikcqmcalkjprhr.supabase.co';
+    var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJzdXFib2lrY3FtY2Fsa2pwcmhyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU3ODkzOTUsImV4cCI6MjA5MTM2NTM5NX0.FZPW7OWGTcXptD9IPfyvcwbBvbzvJCT37y5vJjRrw6k';
+
+    // Inicializa cliente Supabase com PKCE flow
+    var supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: {
+        flowType: 'pkce',
+        detectSessionInUrl: false,
+        persistSession: true,
+      }
+    });
+
+    // Verifica se veio com erro na URL
+    var urlParams = new URLSearchParams(window.location.search);
+    var errorParam = urlParams.get('error');
+    if (errorParam) {
+      var errorBox = document.getElementById('error-box');
+      var msg = urlParams.get('error_description') || errorParam;
+      // Mapeia erros comuns para PT-BR
+      if (errorParam === 'exchange_failed') msg = 'Falha ao trocar código OAuth. Tente novamente.';
+      if (errorParam === 'no_session') msg = 'Sessão não criada. Verifique suas configurações.';
+      if (errorParam === 'no_auth_data') msg = 'Nenhum dado de autenticação recebido.';
+      errorBox.textContent = '⚠️ ' + msg;
+      errorBox.style.display = 'block';
+    }
+
+    async function handleLogin() {
       var btn = document.getElementById('btn-login');
+      var errorBox = document.getElementById('error-box');
+      errorBox.style.display = 'none';
       btn.disabled = true;
-      btn.textContent = '⏳ Redirecionando...';
+      btn.innerHTML = '⏳ Redirecionando...';
 
-      var supabaseUrl = 'https://bsuqboikcqmcalkjprhr.supabase.co';
-      // Usa o origin atual para funcionar tanto no sandbox quanto em produção
-      var callbackUrl = window.location.origin + '/auth/callback';
-      var redirectTo = encodeURIComponent(callbackUrl);
-      var url = supabaseUrl + '/auth/v1/authorize?provider=google&redirect_to=' + redirectTo;
+      try {
+        var redirectTo = window.location.origin + '/auth/callback';
+        console.log('[VORAXIS login] redirectTo:', redirectTo);
 
-      window.location.href = url;
+        var result = await supabase.auth.signInWithOAuth({
+          provider: 'google',
+          options: {
+            redirectTo: redirectTo,
+            // PKCE é ativado automaticamente pelo flowType: 'pkce' no cliente
+          }
+        });
+
+        if (result.error) {
+          throw result.error;
+        }
+        // signInWithOAuth com PKCE redireciona automaticamente
+        // (não chega aqui se funcionou)
+      } catch (err) {
+        console.error('[VORAXIS login] Error:', err);
+        errorBox.textContent = '⚠️ Erro ao iniciar login: ' + (err.message || String(err));
+        errorBox.style.display = 'block';
+        btn.disabled = false;
+        btn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>Entrar com Google';
+      }
     }
   </script>
 </body>

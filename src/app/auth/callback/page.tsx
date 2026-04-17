@@ -1,110 +1,107 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { createClient } from '@/lib/supabase/client';
 
 export default function CallbackPage() {
-  const [status, setStatus] = useState('Finalizando login...');
-  const [detail, setDetail] = useState('');
+  const ranRef = useRef(false);
 
   useEffect(() => {
+    if (ranRef.current) return;
+    ranRef.current = true;
+
     const supabase = createClient();
 
-    const handleCallback = async () => {
-      try {
-        const params = new URLSearchParams(window.location.search);
-        const code = params.get('code');
-        const errorParam = params.get('error');
-        const errorDesc = params.get('error_description');
+    const run = async () => {
+      const url = new URL(window.location.href);
+      const hash = window.location.hash;         // #access_token=... (implicit flow)
+      const code = url.searchParams.get('code'); // ?code=...         (PKCE flow)
+      const errorParam = url.searchParams.get('error');
+      const errorDesc  = url.searchParams.get('error_description');
 
-        // Verifica se há erro de OAuth vindo do Supabase
-        if (errorParam) {
-          console.error('[VORAXIS callback] OAuth error:', errorParam, errorDesc);
-          setStatus('Erro no login OAuth.');
-          setDetail(errorDesc || errorParam);
-          setTimeout(() => {
-            window.location.href = '/login?error=' + encodeURIComponent(errorParam);
-          }, 3000);
+      // ── Erro explícito do OAuth ──────────────────────────────────────────
+      if (errorParam) {
+        console.error('[VORAXIS] OAuth error:', errorParam, errorDesc);
+        window.location.replace('/login?error=' + encodeURIComponent(errorParam));
+        return;
+      }
+
+      // ── PKCE flow: ?code= ────────────────────────────────────────────────
+      if (code) {
+        console.log('[VORAXIS] PKCE code found, exchanging...');
+        const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+        if (error) {
+          console.error('[VORAXIS] exchangeCodeForSession error:', error.message);
+          window.location.replace('/login?error=exchange_failed&msg=' + encodeURIComponent(error.message));
           return;
         }
-
-        // PKCE flow: Supabase retorna ?code=xxx
-        if (code) {
-          setStatus('Trocando código de autenticação...');
-          console.log('[VORAXIS callback] Exchanging PKCE code...');
-
-          const { data, error } = await supabase.auth.exchangeCodeForSession(code);
-
-          if (error) {
-            console.error('[VORAXIS callback] exchangeCodeForSession error:', error);
-            setStatus('Erro ao processar autenticação.');
-            setDetail(error.message);
-            setTimeout(() => {
-              window.location.href = '/login?error=exchange_failed';
-            }, 3000);
-            return;
-          }
-
-          if (data?.session) {
-            console.log('[VORAXIS callback] Session obtained! Redirecting to dashboard...');
-            setStatus('Login realizado! Redirecionando...');
-            // Força navegação completa para que o proxy/middleware reconheça o cookie
-            window.location.replace('/dashboard');
-            return;
-          }
+        if (data?.session) {
+          console.log('[VORAXIS] PKCE session OK → /dashboard');
+          window.location.replace('/dashboard');
+          return;
         }
+      }
 
-        // Implicit flow fallback: hash com #access_token
-        const hash = window.location.hash;
-        if (hash && hash.includes('access_token')) {
-          console.log('[VORAXIS callback] Detected hash token, checking session...');
-          setStatus('Processando token de acesso...');
+      // ── Implicit flow: #access_token= ────────────────────────────────────
+      // O Supabase JS v2 processa a hash automaticamente via onAuthStateChange
+      if (hash && hash.includes('access_token')) {
+        console.log('[VORAXIS] Hash token found — waiting for Supabase to process...');
 
-          // Aguarda o Supabase client processar a hash automaticamente
-          await new Promise(resolve => setTimeout(resolve, 1000));
+        // Aguarda o evento SIGNED_IN que o cliente dispara ao detectar a hash
+        const result = await new Promise<boolean>((resolve) => {
+          let settled = false;
 
-          const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+          // Timeout safety: 10 segundos
+          const timer = setTimeout(() => {
+            if (!settled) { settled = true; resolve(false); }
+          }, 10000);
 
-          if (sessionError) {
-            console.error('[VORAXIS callback] hash getSession error:', sessionError);
-          }
+          const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+            console.log('[VORAXIS] authStateChange:', event, !!session);
+            if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session) {
+              if (!settled) {
+                settled = true;
+                clearTimeout(timer);
+                listener.subscription.unsubscribe();
+                resolve(true);
+              }
+            }
+          });
+        });
 
-          if (sessionData?.session) {
-            console.log('[VORAXIS callback] Hash session found! Redirecting...');
-            setStatus('Login realizado! Redirecionando...');
-            window.location.replace('/dashboard');
-            return;
-          }
-        }
-
-        // Tenta getSession diretamente (caso cookie já exista)
-        const { data: existingSession } = await supabase.auth.getSession();
-        if (existingSession?.session) {
-          console.log('[VORAXIS callback] Existing session found! Redirecting...');
+        if (result) {
+          console.log('[VORAXIS] Implicit session OK → /dashboard');
           window.location.replace('/dashboard');
           return;
         }
 
-        // Sem sessão encontrada
-        console.error('[VORAXIS callback] No session found after all attempts');
-        setStatus('Falha na autenticação. Sem sessão encontrada.');
-        setDetail('Tente novamente. Se o problema persistir, verifique as configurações do Supabase.');
-        setTimeout(() => {
-          window.location.href = '/login?error=no_session';
-        }, 4000);
+        // Fallback: tenta getSession após processar a hash
+        const { data: fallback } = await supabase.auth.getSession();
+        if (fallback?.session) {
+          console.log('[VORAXIS] Fallback session OK → /dashboard');
+          window.location.replace('/dashboard');
+          return;
+        }
 
-      } catch (e: unknown) {
-        const message = e instanceof Error ? e.message : String(e);
-        console.error('[VORAXIS callback] Unexpected exception:', e);
-        setStatus('Erro inesperado.');
-        setDetail(message);
-        setTimeout(() => {
-          window.location.href = '/login?error=exception';
-        }, 3000);
+        console.error('[VORAXIS] Implicit flow: session not found after processing hash');
+        window.location.replace('/login?error=no_session_after_hash');
+        return;
       }
+
+      // ── Sessão já existe (refresh / reload) ─────────────────────────────
+      const { data: existing } = await supabase.auth.getSession();
+      if (existing?.session) {
+        console.log('[VORAXIS] Existing session → /dashboard');
+        window.location.replace('/dashboard');
+        return;
+      }
+
+      // ── Sem dados de autenticação na URL ─────────────────────────────────
+      console.error('[VORAXIS] No auth data found in URL', url.toString());
+      window.location.replace('/login?error=no_auth_data');
     };
 
-    handleCallback();
+    run();
   }, []);
 
   return (
@@ -118,28 +115,23 @@ export default function CallbackPage() {
       color: '#e2e2f0',
       fontFamily: 'system-ui, sans-serif',
       gap: '20px',
-      padding: '24px',
       textAlign: 'center',
     }}>
       <div style={{
-        width: 48, height: 48, border: '3px solid #7c3aed',
-        borderTopColor: 'transparent', borderRadius: '50%',
-        animation: 'spin 1s linear infinite',
+        width: 52,
+        height: 52,
+        border: '3px solid #7c3aed',
+        borderTopColor: 'transparent',
+        borderRadius: '50%',
+        animation: 'spin 0.9s linear infinite',
       }} />
-      <p style={{ color: '#a855f7', fontSize: '18px', fontWeight: 700 }}>
-        {status}
+      <p style={{ color: '#a855f7', fontSize: '18px', fontWeight: 700, margin: 0 }}>
+        Finalizando login...
       </p>
-      {detail && (
-        <p style={{ color: '#f87171', fontSize: '13px', maxWidth: '360px', lineHeight: 1.5 }}>
-          {detail}
-        </p>
-      )}
-      <style>{`
-        @keyframes spin {
-          from { transform: rotate(0deg); }
-          to { transform: rotate(360deg); }
-        }
-      `}</style>
+      <p style={{ color: '#555565', fontSize: '13px', margin: 0 }}>
+        Aguarde, estamos autenticando sua conta
+      </p>
+      <style>{`@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}`}</style>
     </div>
   );
 }
