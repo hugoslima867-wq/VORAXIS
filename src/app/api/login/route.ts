@@ -126,6 +126,9 @@ async function doLogin() {
 
     console.log('[VORAXIS] verifier salvo no cookie HttpOnly');
 
+    // Salva também no localStorage como backup (lido pelo /auth/callback)
+    try { localStorage.setItem('voraxis_pkce_verifier', verifier); } catch(e) {}
+
     // 3. Redireciona para Supabase com PKCE
     var redirectTo = window.location.origin + '/auth/callback';
     var params = new URLSearchParams({
